@@ -15,6 +15,7 @@ export const useAuthStore = defineStore('auth', {
     isAdministrator: (state) => state.user?.role === 'administrator',
     isFaculty: (state) => state.user?.role === 'faculty',
     isStaff: (state) => state.user?.role === 'staff',
+    isAdministratorOrStaff: (state) => ['administrator', 'staff'].includes(state.user?.role),
   },
 
   actions: {

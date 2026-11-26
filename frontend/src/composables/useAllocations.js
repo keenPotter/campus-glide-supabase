@@ -6,7 +6,7 @@ import { ACTIVE_STATUSES, findConflicts, resourceState } from '@/lib/allocations
 
 /**
  * Data for the allocation pages.
- * Faculty get their own allocations and date change requests.
+ * Faculty get their own allocations and Date Change Requests.
  * Administrators and staff also get the vehicle and driver lists.
  */
 export function useAllocations() {
@@ -83,7 +83,7 @@ export function useAllocations() {
   )
 
   const counts = computed(() => {
-    const result = { scheduled: 0, in_progress: 0, completed: 0, cancelled: 0 }
+    const result = { scheduled: 0, in_progress: 0, completed: 0 }
     allocations.value.forEach((allocation) => {
       if (result[allocation.status] !== undefined) result[allocation.status]++
     })
@@ -94,7 +94,7 @@ export function useAllocations() {
     dateChanges.value.filter((item) => item.status === 'pending'),
   )
 
-  // allocation id -> its pending date change request
+  // allocation id -> its pending Date Change Request
   const pendingByAllocation = computed(() =>
     Object.fromEntries(pendingDateChanges.value.map((item) => [item.allocation_id, item])),
   )

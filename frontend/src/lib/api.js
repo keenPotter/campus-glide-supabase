@@ -115,6 +115,7 @@ const routes = [
   ['GET', /^\/vehicle-requests$/, ({ params }) => rpc('api_vehicle_requests_list', { p_params: params })],
   ['POST', /^\/vehicle-requests$/, ({ body }) => rpc('api_vehicle_request_create', { p_body: body })],
   ['POST', /^\/vehicle-requests\/on-site$/, ({ body }) => rpc('api_vehicle_request_create_on_site', { p_body: body })],
+  ['GET', /^\/vehicle-requests\/approved$/, () => rpc('api_vehicle_requests_approved')],
   ['GET', /^\/vehicle-requests\/(\d+)$/, ({ id }) => rpc('api_vehicle_request_show', { p_id: num(id) })],
   ['PUT', /^\/vehicle-requests\/(\d+)\/edit$/, ({ id, body }) => rpc('api_vehicle_request_edit', { p_id: num(id), p_body: body })],
   ['PATCH', /^\/vehicle-requests\/(\d+)\/status$/, ({ id, body }) => rpc('api_vehicle_request_status', { p_id: num(id), p_body: body })],
@@ -123,6 +124,7 @@ const routes = [
   ['GET', /^\/allocation-options$/, ({ params }) => rpc('api_allocation_options', { p_params: params })],
   ['GET', /^\/allocations$/, ({ params }) => rpc('api_allocations_list', { p_params: params })],
   ['POST', /^\/allocations$/, ({ body }) => rpc('api_allocation_store', { p_body: body })],
+  ['GET', /^\/allocations\/(\d+)$/, ({ id }) => rpc('api_allocation_show', { p_id: num(id) })],
   ['PUT', /^\/allocations\/(\d+)$/, ({ id, body }) => rpc('api_allocation_update', { p_id: num(id), p_body: body })],
   ['POST', /^\/allocations\/(\d+)\/cancel$/, ({ id, body }) => rpc('api_allocation_cancel', { p_id: num(id), p_body: body })],
   [
@@ -133,12 +135,14 @@ const routes = [
   ['POST', /^\/allocation-drivers$/, ({ body }) => rpc('api_create_driver', { p_body: body })],
   ['POST', /^\/allocation-vehicles$/, ({ body }) => rpc('api_create_vehicle', { p_body: body })],
 
-  // ----- date changes -----
-  ['GET', /^\/reschedule-requests$/, ({ params }) => rpc('api_reschedule_list', { p_params: params })],
+  // ----- date changes / trip modification requests (both names point to the same functions) -----
+  ['GET', /^\/(?:reschedule|trip-modification)-requests$/, ({ params }) => rpc('api_reschedule_list', { p_params: params })],
   ['POST', /^\/allocations\/(\d+)\/reschedule-requests$/, ({ id, body }) => rpc('api_reschedule_request_create', { p_allocation: num(id), p_body: body })],
+  ['POST', /^\/allocations\/(\d+)\/trip-modification-requests$/, ({ id, body }) => rpc('api_trip_modification_request_create', { p_allocation: num(id), p_body: body })],
   ['POST', /^\/allocations\/(\d+)\/reschedule$/, ({ id, body }) => rpc('api_reschedule_direct', { p_allocation: num(id), p_body: body })],
-  ['POST', /^\/reschedule-requests\/(\d+)\/approve$/, ({ id, body }) => rpc('api_reschedule_approve', { p_id: num(id), p_body: body })],
+  ['POST', /^\/(?:reschedule|trip-modification)-requests\/(\d+)\/approve$/, ({ id, body }) => rpc('api_reschedule_approve', { p_id: num(id), p_body: body })],
   ['POST', /^\/reschedule-requests\/(\d+)\/disapprove$/, ({ id, body }) => rpc('api_reschedule_disapprove', { p_id: num(id), p_body: body })],
+  ['POST', /^\/trip-modification-requests\/(\d+)\/reject$/, ({ id, body }) => rpc('api_reschedule_disapprove', { p_id: num(id), p_body: body })],
 
   // ----- sending a trip request to another administrator -----
   ['GET', /^\/admins$/, () => rpc('api_admins')],
@@ -150,7 +154,12 @@ const routes = [
   ['GET', /^\/my-trips$/, ({ params }) => rpc('api_my_trips', { p_params: params })],
   ['GET', /^\/trip-views$/, () => rpc('api_trip_views_list')],
   ['POST', /^\/trips\/(\d+)\/view$/, ({ id }) => rpc('api_trip_view_store', { p_trip: num(id) })],
+  ['GET', /^\/trips\/(\d+)$/, ({ id }) => rpc('api_trip_show', { p_id: num(id) })],
+  ['PUT', /^\/trips\/(\d+)\/edit$/, ({ id, body }) => rpc('api_trip_edit', { p_id: num(id), p_body: body })],
+  ['PATCH', /^\/trips\/(\d+)\/edit$/, ({ id, body }) => rpc('api_trip_edit', { p_id: num(id), p_body: body })],
+  ['GET', /^\/drivers$/, () => rpc('api_drivers_list')],
   ['GET', /^\/vehicles$/, () => rpc('api_vehicles_list')],
+  ['GET', /^\/vehicles\/(\d+)\/status$/, ({ id }) => rpc('api_vehicle_status', { p_id: num(id) })],
 
   // ----- users -----
   ['GET', /^\/users$/, ({ params }) => rpc('api_users_list', { p_params: params })],
@@ -169,6 +178,15 @@ const routes = [
   ['PATCH', /^\/maintenance-logs\/(\d+)$/, ({ id, body }) => rpc('api_maintenance_update', { p_id: num(id), p_body: body })],
   ['GET', /^\/preventive-maintenance-checklists$/, ({ params }) => rpc('api_checklists_list', { p_params: params })],
   ['POST', /^\/preventive-maintenance-checklists$/, ({ body }) => rpc('api_checklist_create', { p_body: body })],
+  ['PATCH', /^\/preventive-maintenance-checklists\/(\d+)$/, ({ id, body }) => rpc('api_checklist_update', { p_id: num(id), p_body: body })],
+
+  // ----- motor pool forms -----
+  ['GET', /^\/post-travel-reports$/, ({ params }) => rpc('api_post_travel_reports_list', { p_params: params })],
+  ['POST', /^\/post-travel-reports$/, ({ body }) => rpc('api_post_travel_report_create', { p_body: body })],
+  ['PATCH', /^\/post-travel-reports\/(\d+)$/, ({ id, body }) => rpc('api_post_travel_report_update', { p_id: num(id), p_body: body })],
+  ['GET', /^\/fuel-usage-records$/, ({ params }) => rpc('api_fuel_records_list', { p_params: params })],
+  ['POST', /^\/fuel-usage-records$/, ({ body }) => rpc('api_fuel_record_create', { p_body: body })],
+  ['PATCH', /^\/fuel-usage-records\/(\d+)$/, ({ id, body }) => rpc('api_fuel_record_update', { p_id: num(id), p_body: body })],
   [
     'GET',
     /^\/preventive-maintenance-checklists\/(\d+)\/print$/,

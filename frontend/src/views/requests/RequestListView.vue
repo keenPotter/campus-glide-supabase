@@ -56,7 +56,7 @@ watch(
 )
 
 // Same style of filter as the Maintenance page: dropdowns with an "All" choice.
-const statusOptions = ['pending', 'approved', 'disapproved'].map((value) => ({
+const statusOptions = ['pending', 'approved', 'disapproved', 'completed'].map((value) => ({
   value,
   label: STATUS_LABELS[value],
 }))
@@ -79,7 +79,15 @@ const disapproving = ref(null)
 // The pending request that is being approved. The assign window is open while this is set.
 const approving = ref(null)
 function canEditRequest(request) {
-  return auth.isFaculty && ['pending', 'approved'].includes(request?.status)
+  return auth.isFaculty
+    && ['pending', 'approved'].includes(request?.status)
+    && (request?.status !== 'approved' || request?.trip_status === 'scheduled')
+    && !request?.modification_pending
+}
+function requestDisplayStatus(request) {
+  return request?.status === 'approved' && request?.trip_status === 'completed'
+    ? 'completed'
+    : request?.status
 }
 const canEditSelectedRequest = computed(() => canEditRequest(detailRequest.value))
 const requestDetailRows = computed(() => {
@@ -291,12 +299,12 @@ function onDisapproved() {
         <h1 class="text-page-title">
           {{ auth.isFaculty ? 'My vehicle requests' : 'Vehicle requests' }}
         </h1>
-        <p class="mt-1 text-small text-ink-muted">Request for Use of Vehicle (NVSU-FR-PPS-13-02)</p>
+        <p class="mt-1 text-small text-ink-muted">View and manage vehicle requests</p>
       </div>
 
       <div class="page-actions">
         <RefreshButton :loading="store.loading" label="Refresh vehicle requests" @click="store.fetch()" />
-        <BaseButton v-if="auth.isAdministrator" size="sm" @click="showOnSiteBooking = true">
+        <BaseButton v-if="auth.isAdministratorOrStaff" size="sm" @click="showOnSiteBooking = true">
           + Direct Trip Booking
         </BaseButton>
         <BaseButton v-if="auth.isFaculty" size="sm" @click="showNewRequest = true">
@@ -385,7 +393,13 @@ function onDisapproved() {
             >
               {{ request.booking_source === 'on_site' ? 'On-Site' : 'Online' }}
             </span>
-            <StatusBadge :status="request.status" />
+            <StatusBadge :status="requestDisplayStatus(request)" />
+            <span
+              v-if="request.modification_pending"
+              class="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-300"
+            >
+              Date Change Pending
+            </span>
           </div>
         </div>
 
@@ -431,10 +445,27 @@ function onDisapproved() {
             variant="outline"
             @click="openEditRequest(request)"
           >
-            <Pencil :size="16" aria-hidden="true" /> Edit
+            <Pencil :size="16" aria-hidden="true" />
+            {{ request.status === 'approved' ? 'Request Date Change' : 'Edit' }}
+          </BaseButton>
+          <BaseButton
+            v-else-if="auth.isFaculty && request.modification_pending"
+            size="sm"
+            variant="outline"
+            disabled
+          >
+            Date Change Pending
+          </BaseButton>
+          <BaseButton
+            v-else-if="auth.isFaculty && request.modification_pending"
+            size="sm"
+            variant="outline"
+            disabled
+          >
+            Date Change Pending
           </BaseButton>
 
-          <template v-if="auth.isAdministrator && request.status === 'pending'">
+          <template v-if="auth.isAdministratorOrStaff && request.status === 'pending'">
             <BaseButton size="sm" @click="openApprove(request)">
               <Check :size="16" aria-hidden="true" /> Approve
             </BaseButton>
@@ -504,7 +535,13 @@ function onDisapproved() {
                 >
                   {{ request.booking_source === 'on_site' ? 'On-Site' : 'Online' }}
                 </span>
-                <StatusBadge :status="request.status" />
+                <StatusBadge :status="requestDisplayStatus(request)" />
+                <span
+                  v-if="request.modification_pending"
+                  class="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-300"
+                >
+                  Date Change Pending
+                </span>
               </div>
             </td>
             <!-- Reason for disapproval. Blank when there is none. -->
@@ -519,7 +556,7 @@ function onDisapproved() {
             </td>
             <td class="px-2 py-3 align-top xl:px-card">
               <div class="flex flex-nowrap items-center justify-end gap-1.5">
-                <template v-if="auth.isAdministrator && request.status === 'pending'">
+                <template v-if="auth.isAdministratorOrStaff && request.status === 'pending'">
                   <BaseButton size="sm" @click="openApprove(request)">
                     <Check :size="16" aria-hidden="true" /> Approve
                   </BaseButton>
@@ -537,7 +574,8 @@ function onDisapproved() {
                   variant="outline"
                   @click="openEditRequest(request)"
                 >
-                  <Pencil :size="16" aria-hidden="true" /> Edit
+                  <Pencil :size="16" aria-hidden="true" />
+                  {{ request.status === 'approved' ? 'Request Date Change' : 'Edit' }}
                 </BaseButton>
               </div>
             </td>
@@ -568,7 +606,23 @@ function onDisapproved() {
 
       <template v-else-if="detailRequest">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <StatusBadge :status="detailRequest.status" />
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              class="rounded-full px-2 py-1 text-xs font-medium"
+              :class="detailRequest.booking_source === 'on_site'
+                ? 'bg-secondary-50 text-secondary-700'
+                : 'bg-neutral-100 text-ink-muted'"
+            >
+              {{ detailRequest.booking_source === 'on_site' ? 'On-Site' : 'Online' }}
+            </span>
+            <StatusBadge :status="requestDisplayStatus(detailRequest)" />
+            <span
+              v-if="detailRequest.modification_pending"
+              class="rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-300"
+            >
+              Date Change Pending
+            </span>
+          </div>
         </div>
 
         <div
@@ -602,7 +656,14 @@ function onDisapproved() {
       <template #footer>
         <BaseButton variant="outline" @click="closeRequest">Close</BaseButton>
         <BaseButton v-if="canEditSelectedRequest" variant="outline" @click="editSelectedRequest">
-          Edit
+          {{ detailRequest?.status === 'approved' ? 'Request Date Change' : 'Edit' }}
+        </BaseButton>
+        <BaseButton
+          v-else-if="auth.isFaculty && detailRequest?.modification_pending"
+          variant="outline"
+          disabled
+        >
+          Date Change Pending
         </BaseButton>
         <template v-if="auth.isAdministrator && detailRequest?.status === 'pending'">
           <BaseButton @click="openApprove(detailRequest)">Approve</BaseButton>

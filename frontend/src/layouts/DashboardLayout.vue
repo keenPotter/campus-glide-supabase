@@ -32,12 +32,31 @@ const navigation = computed(() => {
         to: { name: 'facultyTripSchedule' },
         icon: 'calendar',
       },
+      {
+        name: 'My Date Change Requests',
+        to: { name: 'tripModificationRequests' },
+        icon: 'calendar',
+      },
     )
   }
   if (auth.isStaff) {
     items.push(
+      {
+        name: 'Vehicle Requests',
+        to: { name: 'requests.index' },
+        icon: 'list',
+        also: ['requests.show'],
+        badge: notifications.pendingRequests,
+      },
       { name: 'Allocations', to: { name: 'allocations' }, icon: 'car' },
+      { name: 'Date Change Requests', to: { name: 'tripModificationRequests' }, icon: 'calendar' },
       { name: 'Trip Schedule', to: { name: 'tripSchedule' }, icon: 'calendar' },
+      {
+        name: 'Maintenance',
+        to: { name: 'maintenance' },
+        icon: 'wrench',
+        badge: notifications.openMaintenance,
+      },
     )
   }
 
@@ -54,7 +73,13 @@ const navigation = computed(() => {
         name: 'Allocations',
         to: { name: 'allocations' },
         icon: 'car',
-        badge: notifications.allocationAttention,
+        badge: notifications.needsAllocation,
+      },
+      {
+        name: 'Date Change Requests',
+        to: { name: 'tripModificationRequests' },
+        icon: 'calendar',
+        badge: notifications.pendingDateChanges,
       },
       { name: 'Trip Schedule', to: { name: 'tripSchedule' }, icon: 'calendar' },
       {
@@ -92,9 +117,9 @@ function badgeLabel(count) {
   return count > 99 ? '99+' : String(count)
 }
 
-// Only administrators see the numbers. Refresh when the page loads and on every page change.
+// Administrators and staff see the operational numbers.
 function refreshBadges() {
-  if (auth.isAdministrator) {
+  if (auth.isAdministratorOrStaff) {
     notifications.refresh()
   }
 }

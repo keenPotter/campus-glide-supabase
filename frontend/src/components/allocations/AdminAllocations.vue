@@ -4,12 +4,10 @@ import { useAllocations } from '@/composables/useAllocations'
 import { useToast } from '@/composables/useToast'
 import { useNotificationStore } from '@/stores/notifications'
 import { useAuthStore } from '@/stores/auth'
-import api, { errorMessage, validationErrors } from '@/lib/api'
-import { formatDate, formatDateTime } from '@/lib/format'
+import { formatDate, TRIP_TYPE_DESCRIPTIONS } from '@/lib/format'
 import {
   allocationStatusLabel,
   canPrint,
-  canCancel,
   canReassign,
   passengerText,
   requestNumber,
@@ -21,7 +19,6 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
-import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadError from '@/components/ui/LoadError.vue'
 import PaginationBar from '@/components/ui/PaginationBar.vue'
@@ -29,11 +26,8 @@ import SegmentedControl from '@/components/ui/SegmentedControl.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import TripTypeBadge from '@/components/ui/TripTypeBadge.vue'
 import AllocationModal from '@/components/allocations/AllocationModal.vue'
-import ConflictModal from '@/components/allocations/ConflictModal.vue'
-import DateChangeDecisionModal from '@/components/allocations/DateChangeDecisionModal.vue'
 import PrintableTripRequest from '@/components/allocations/PrintableTripRequest.vue'
 import QuickAddModal from '@/components/allocations/QuickAddModal.vue'
-import RescheduleRequestCard from '@/components/allocations/RescheduleRequestCard.vue'
 
 // The allocation page for administrators.
 // New allocations are made when a vehicle request is approved (Vehicle Requests page).
@@ -46,7 +40,6 @@ const {
   loading,
   loadError,
   counts,
-  pendingDateChanges,
   pendingByAllocation,
   conflicts,
   conflictedAllocations,
@@ -60,7 +53,6 @@ const {
 } = useAllocations()
 
 const PAGE_SIZE = 10
-const DATE_CHANGE_PAGE_SIZE = 10
 
 const search = ref('')
 const typeFilter = ref('')
@@ -68,26 +60,15 @@ const statusFilter = ref('')
 const monthFilter = ref('') // '' = all months, '01' to '12'
 const yearFilter = ref('') // '' = all years, for example '2026'
 const page = ref(1)
-const dateChangePage = ref(1)
 
 const modalOpen = ref(false)
 const editing = ref(null)
 const viewTarget = ref(null)
-// Conflicts found when a date change request was approved (vehicle and driver together).
-const pageConflicts = ref([])
 const printTarget = ref(null)
 const printNotice = ref('')
 
 // 'vehicle' or 'driver' while the "Add" window is open.
 const quickAdd = ref('')
-
-// The faculty date change request the administrator is deciding on.
-const decisionItem = ref(null)
-const decisionAction = ref('')
-const cancelTarget = ref(null)
-const cancelReason = ref('')
-const cancelError = ref('')
-const cancelling = ref(false)
 
 const tones = {
   primary: 'bg-primary-50 text-primary-700',
@@ -99,7 +80,6 @@ const stats = computed(() => [
   { label: 'Scheduled trips', value: counts.value.scheduled, tone: 'primary' },
   { label: 'Ongoing trips', value: counts.value.in_progress, tone: 'secondary' },
   { label: 'Completed trips', value: counts.value.completed, tone: 'primary' },
-  { label: 'Cancelled trips', value: counts.value.cancelled, tone: 'danger' },
 ])
 
 // Availability is for today.
@@ -155,8 +135,16 @@ function countOf(type) {
 
 const typeOptions = computed(() => [
   { value: '', label: `All (${dateRows.value.length})` },
-  { value: 'inclusive', label: `Inclusive (${countOf('inclusive')})`, dot: 'bg-primary' },
-  { value: 'exclusive', label: `Exclusive (${countOf('exclusive')})`, dot: 'bg-secondary' },
+  {
+    value: 'inclusive',
+    label: `${TRIP_TYPE_DESCRIPTIONS.inclusive} (${countOf('inclusive')})`,
+    dot: 'bg-primary',
+  },
+  {
+    value: 'exclusive',
+    label: `${TRIP_TYPE_DESCRIPTIONS.exclusive} (${countOf('exclusive')})`,
+    dot: 'bg-secondary',
+  },
 ])
 
 const statusOptions = computed(() => {
@@ -167,7 +155,6 @@ const statusOptions = computed(() => {
     { value: 'scheduled', label: `Scheduled (${countOfStatus('scheduled')})` },
     { value: 'in_progress', label: `Ongoing (${countOfStatus('in_progress')})` },
     { value: 'completed', label: `Completed (${countOfStatus('completed')})` },
-    { value: 'cancelled', label: `Cancelled (${countOfStatus('cancelled')})` },
   ]
 })
 
@@ -191,8 +178,6 @@ const visibleRows = computed(() => {
       item?.driver?.name,
       item?.vehicle?.plate_number,
       item?.vehicle?.vehicle_model,
-      item?.trip?.cancellation_reason,
-      item?.trip?.cancelled_by,
     ]
       .join(' ')
       .toLowerCase()
@@ -208,19 +193,6 @@ const pageRows = computed(() =>
   visibleRows.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE),
 )
 
-const dateChangePages = computed(() => Math.max(1, Math.ceil(pendingDateChanges.value.length / DATE_CHANGE_PAGE_SIZE)))
-const pagedDateChanges = computed(() =>
-  pendingDateChanges.value.slice(
-    (dateChangePage.value - 1) * DATE_CHANGE_PAGE_SIZE,
-    dateChangePage.value * DATE_CHANGE_PAGE_SIZE,
-  ),
-)
-const dateChangePaginationMeta = computed(() => ({
-  current_page: dateChangePage.value,
-  last_page: dateChangePages.value,
-  total: pendingDateChanges.value.length,
-}))
-
 const paginationMeta = computed(() => ({
   current_page: page.value,
   last_page: pageCount.value,
@@ -235,10 +207,6 @@ watch([search, typeFilter, statusFilter, monthFilter, yearFilter], () => {
 // If the list gets shorter (for example after a reload), stay on a page that exists.
 watch(pageCount, (count) => {
   if (page.value > count) page.value = count
-})
-
-watch(dateChangePages, (count) => {
-  if (dateChangePage.value > count) dateChangePage.value = count
 })
 
 /* ================= ACTIONS ================= */
@@ -292,64 +260,6 @@ function onQuickAdded({ kind, item }) {
   quickAdd.value = ''
 }
 
-function decide(item, action) {
-  decisionItem.value = item
-  decisionAction.value = action
-}
-
-function closeDecision() {
-  decisionItem.value = null
-  decisionAction.value = ''
-}
-
-async function onDecided(message) {
-  closeDecision()
-  await reload()
-  toast.success(message)
-}
-
-// The requested date is already booked: close the decision window and show the conflicts.
-function onDecisionConflict(found) {
-  closeDecision()
-  pageConflicts.value = found
-}
-
-function openCancel(allocation) {
-  cancelTarget.value = allocation
-  cancelReason.value = ''
-  cancelError.value = ''
-}
-
-function closeCancel() {
-  cancelTarget.value = null
-  cancelReason.value = ''
-  cancelError.value = ''
-}
-
-async function confirmCancel() {
-  if (!cancelTarget.value || cancelling.value) return
-
-  cancelError.value = ''
-  const reason = cancelReason.value.trim()
-  if (!reason) {
-    cancelError.value = 'Please provide a cancellation reason.'
-    return
-  }
-
-  cancelling.value = true
-  try {
-    await api.post(`/allocations/${cancelTarget.value.id}/cancel`, { reason })
-    closeCancel()
-    await reload()
-    toast.success('Trip cancelled.')
-  } catch (error) {
-    const errors = validationErrors(error)
-    cancelError.value =
-      errors.reason ?? errors.status ?? errorMessage(error, 'Unable to cancel this trip.')
-  } finally {
-    cancelling.value = false
-  }
-}
 </script>
 
 <template>
@@ -360,9 +270,9 @@ async function confirmCancel() {
         <h1 class="text-page-title">Vehicle-Driver Allocation</h1>
         <p class="mt-1 text-small text-ink-muted">
           {{
-            auth.isAdministrator
-              ? 'Manage scheduled, ongoing, completed, and cancelled trips.'
-              : 'View scheduled, ongoing, completed, and cancelled trips.'
+            auth.isAdministratorOrStaff
+              ? 'Manage scheduled, ongoing, and completed trips.'
+              : 'View scheduled, ongoing, and completed trips.'
           }}
         </p>
       </div>
@@ -383,13 +293,13 @@ async function confirmCancel() {
         {{ conflictTexts.length }} conflict{{ conflictTexts.length > 1 ? 's' : '' }} detected:
         {{ conflictTexts.join(' · ') }}.
         {{
-          auth.isAdministrator
+          auth.isAdministratorOrStaff
             ? 'Please resolve before confirming the schedule.'
             : 'Please contact an administrator to resolve this conflict.'
         }}
       </p>
       <BaseButton
-        v-if="auth.isAdministrator && resolvableConflict"
+        v-if="auth.isAdministratorOrStaff && resolvableConflict"
         size="sm"
         variant="outline"
         @click="openEdit(resolvableConflict)"
@@ -402,7 +312,7 @@ async function confirmCancel() {
     <div class="grid grid-cols-1 gap-page lg:grid-cols-2">
       <BaseCard title="Vehicles" subtitle="Availability today" :padded="false">
         <template #actions>
-          <BaseButton v-if="auth.isAdministrator" size="sm" @click="quickAdd = 'vehicle'">
+          <BaseButton v-if="auth.isAdministratorOrStaff" size="sm" @click="quickAdd = 'vehicle'">
             + Add vehicle
           </BaseButton>
         </template>
@@ -428,7 +338,7 @@ async function confirmCancel() {
 
       <BaseCard title="Drivers" subtitle="Availability today" :padded="false">
         <template #actions>
-          <BaseButton v-if="auth.isAdministrator" size="sm" @click="quickAdd = 'driver'">
+          <BaseButton v-if="auth.isAdministratorOrStaff" size="sm" @click="quickAdd = 'driver'">
             + Add driver
           </BaseButton>
         </template>
@@ -459,36 +369,6 @@ async function confirmCancel() {
         <i class="h-2.5 w-2.5 rounded-full" :class="dotClass[key]" /> {{ label }}
       </span>
     </p>
-
-    <!-- Date change requests from faculty -->
-    <BaseCard
-      v-if="loading || pendingDateChanges.length"
-      title="Date change requests"
-      :subtitle="
-        auth.isAdministrator
-          ? `${pendingDateChanges.length} waiting for your decision`
-          : `${pendingDateChanges.length} requests · read-only`
-      "
-    >
-      <div v-if="loading" class="flex justify-center p-8" aria-label="Loading date change requests">
-        <div class="h-7 w-7 animate-spin rounded-full border-2 border-line border-t-primary" />
-      </div>
-      <div v-else class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <RescheduleRequestCard
-          v-for="item in pagedDateChanges"
-          :key="item.id"
-          :item="item"
-          :is-admin="auth.isAdministrator"
-          @approve="decide($event, 'approve')"
-          @disapprove="decide($event, 'disapprove')"
-        />
-      </div>
-      <PaginationBar
-        v-if="!loading"
-        :meta="dateChangePaginationMeta"
-        @change="(value) => (dateChangePage = value)"
-      />
-    </BaseCard>
 
     <!-- Trip status summary -->
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -547,7 +427,7 @@ async function confirmCancel() {
         :message="
           typeFilter || statusFilter || search || monthFilter || yearFilter
             ? 'No trips match your filters.'
-            : 'Scheduled, ongoing, completed, and cancelled trips will appear here.'
+            : 'Scheduled, ongoing, and completed trips will appear here.'
         "
       />
 
@@ -613,7 +493,7 @@ async function confirmCancel() {
           <div class="min-w-0 text-small">
             <p class="text-ink">{{ whenText(row.date, row.time) }}</p>
             <p v-if="row.allocation && pendingByAllocation[row.allocation.id]" class="text-secondary-700">
-              Date change requested: {{ formatDate(pendingByAllocation[row.allocation.id].new_date) }}
+              Date change requested
             </p>
             <p
               v-if="row.allocation"
@@ -634,20 +514,12 @@ async function confirmCancel() {
             <template v-if="row.kind === 'allocation'">
               <!-- Reassign is for scheduled trips only. It turns red when there is a conflict. -->
               <BaseButton
-                v-if="auth.isAdministrator && canReassign(row.allocation)"
+                v-if="auth.isAdministratorOrStaff && canReassign(row.allocation)"
                 size="sm"
                 :variant="conflicts[row.allocation.id] ? 'danger' : 'outline'"
                 @click="openEdit(row.allocation)"
               >
                 Reassign
-              </BaseButton>
-              <BaseButton
-                v-if="auth.isAdministrator && canCancel(row.allocation)"
-                size="sm"
-                variant="danger"
-                @click="openCancel(row.allocation)"
-              >
-                Cancel
               </BaseButton>
               <BaseButton size="sm" variant="ghost" @click="openView(row)">
                 View
@@ -732,21 +604,6 @@ async function confirmCancel() {
           <p class="text-ink-muted">Purpose</p>
           <p class="font-medium">{{ viewTarget.allocation.trip?.purpose ?? '—' }}</p>
         </div>
-        <div
-          v-if="viewTarget.allocation.status === 'cancelled'"
-          class="sm:col-span-2 rounded-card border border-red-200 bg-red-50 p-3"
-        >
-          <p class="font-semibold text-red-800">Cancellation details</p>
-          <p class="mt-1 text-red-800">
-            Reason: {{ viewTarget.allocation.trip?.cancellation_reason || '—' }}
-          </p>
-          <p class="text-red-800">
-            Cancelled by: {{ viewTarget.allocation.trip?.cancelled_by || '—' }}
-          </p>
-          <p class="text-red-800">
-            Cancelled at: {{ formatDateTime(viewTarget.allocation.trip?.cancelled_at) }}
-          </p>
-        </div>
       </div>
       <template #footer>
         <BaseButton
@@ -762,7 +619,7 @@ async function confirmCancel() {
     </BaseModal>
 
     <AllocationModal
-      v-if="auth.isAdministrator"
+      v-if="auth.isAdministratorOrStaff"
       :open="modalOpen"
       :allocation="editing"
       @close="modalOpen = false"
@@ -770,19 +627,10 @@ async function confirmCancel() {
     />
 
     <QuickAddModal
-      v-if="auth.isAdministrator"
+      v-if="auth.isAdministratorOrStaff"
       :kind="quickAdd"
       @close="quickAdd = ''"
       @created="onQuickAdded"
-    />
-
-    <DateChangeDecisionModal
-      v-if="auth.isAdministrator"
-      :item="decisionItem"
-      :action="decisionAction"
-      @close="closeDecision"
-      @saved="onDecided"
-      @conflict="onDecisionConflict"
     />
 
     <PrintableTripRequest
@@ -793,37 +641,6 @@ async function confirmCancel() {
       @sent="reload"
     />
 
-    <BaseModal
-      v-if="auth.isAdministrator"
-      :open="Boolean(cancelTarget)"
-      title="Cancel scheduled trip"
-      :subtitle="cancelTarget ? `Request #${cancelTarget.vehicle_request?.id}` : ''"
-      @close="closeCancel"
-    >
-      <p class="mb-3 text-small text-ink-muted">
-        Cancelling releases the assigned vehicle and driver. This action cannot be undone.
-      </p>
-      <BaseTextarea
-        v-model="cancelReason"
-        label="Reason for cancellation"
-        placeholder="Enter the reason for cancelling this trip."
-        :error="cancelError"
-        required
-      />
-      <template #footer>
-        <BaseButton variant="outline" :disabled="cancelling" @click="closeCancel">
-          Keep trip
-        </BaseButton>
-        <BaseButton variant="danger" :loading="cancelling" @click="confirmCancel">
-          Cancel trip
-        </BaseButton>
-      </template>
-    </BaseModal>
 
-    <ConflictModal
-      :conflicts="pageConflicts"
-      hint="Please choose another date."
-      @close="pageConflicts = []"
-    />
   </div>
 </template>
