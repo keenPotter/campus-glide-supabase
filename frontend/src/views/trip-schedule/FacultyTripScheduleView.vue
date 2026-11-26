@@ -50,13 +50,8 @@ const tripTypeOptions = computed(() => [
   },
 ])
 
-const sortedTrips = computed(() =>
-  [...trips.value].sort((a, b) => {
-    const dateCompare = getTripStartDate(a).localeCompare(getTripStartDate(b))
-    if (dateCompare !== 0) return dateCompare
-    return String(a.departure_time ?? '').localeCompare(String(b.departure_time ?? ''))
-  }),
-)
+// Keeps the server's order: newest first.
+const sortedTrips = computed(() => [...trips.value])
 
 const filteredTrips = computed(() => sortedTrips.value)
 const pageTrips = computed(() => sortedTrips.value)

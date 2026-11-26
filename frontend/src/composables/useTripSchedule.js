@@ -122,11 +122,8 @@ export function useTripSchedule() {
     ).length,
   )
 
-  const scheduledTripList = computed(() =>
-    [...filteredTrips.value].sort(
-      (a, b) => parseDate(getTripStartDate(a)) - parseDate(getTripStartDate(b)),
-    ),
-  )
+  // Keeps the server's order: newest first.
+  const scheduledTripList = computed(() => [...filteredTrips.value])
 
   async function fetchTripList() {
     tripListLoading.value = true
