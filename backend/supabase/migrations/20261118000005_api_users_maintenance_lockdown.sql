@@ -34,7 +34,7 @@ begin
   select * into u from public.profiles where id = p_id;
   if u.id is null then perform public.fail(404, 'No query results for model [App\Models\User] ' || p_id); end if;
   if u.role = 'administrator' then perform public.fail(422, 'Administrator accounts cannot be deleted.'); end if;
-  if u.deletion_requested_at is not null then perform public.fail(422, 'This account is already pending deletion.'); end if;
+  if u.deletion_requested_at is not null then perform public.fail(422, 'This account is already pending deactivation.'); end if;
   if u.id = v_me.id then perform public.fail(422, 'You cannot schedule your own account for deletion.'); end if;
 
   update public.profiles set deletion_requested_at = now(), is_active = false where id = p_id;
@@ -55,8 +55,8 @@ declare v_me public.profiles := public.require_role('administrator'); u public.p
 begin
   select * into u from public.profiles where id = p_id;
   if u.id is null then perform public.fail(404, 'No query results for model [App\Models\User] ' || p_id); end if;
-  if u.deletion_requested_at is null then perform public.fail(422, 'This account is not pending deletion.'); end if;
-  if u.deletion_requested_at + interval '30 days' <= now() then perform public.fail(422, 'The 30-day deletion period has expired.'); end if;
+  if u.deletion_requested_at is null then perform public.fail(422, 'This account is not pending deactivation.'); end if;
+  if u.deletion_requested_at + interval '30 days' <= now() then perform public.fail(422, 'The 30-day deactivation period has expired.'); end if;
 
   update public.profiles set deletion_requested_at = null, is_active = true where id = p_id;
   perform public.log_action(v_me.id, 'RESTORE_USER', 'users', p_id::text);
