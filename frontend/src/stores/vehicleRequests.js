@@ -1,29 +1,6 @@
 import { defineStore } from 'pinia'
 import api, { unwrap } from '@/lib/api'
-import { todayIso } from '@/lib/format'
 import { useNotificationStore } from '@/stores/notifications'
-
-async function fetchAllByStatus(status, search) {
-  const params = {
-    status,
-    search: search.trim() || undefined,
-    page: 1,
-    per_page: 100,
-  }
-  const firstResponse = await api.get('/vehicle-requests', { params })
-  const requests = firstResponse.data?.data ?? []
-  const lastPage = Number(firstResponse.data?.meta?.last_page ?? 1)
-
-  if (lastPage <= 1) return requests
-
-  const remainingPages = await Promise.all(
-    Array.from({ length: lastPage - 1 }, (_, index) =>
-      api.get('/vehicle-requests', { params: { ...params, page: index + 2 } }),
-    ),
-  )
-
-  return requests.concat(...remainingPages.map((response) => response.data?.data ?? []))
-}
 
 export const useVehicleRequestStore = defineStore('vehicleRequests', {
   state: () => ({
@@ -107,30 +84,19 @@ export const useVehicleRequestStore = defineStore('vehicleRequests', {
     // Numbers and upcoming trips for the dashboard.
     // Counts come from meta.total, so they include every page.
     // This does not touch `items` or `filters`, which belong to the list page.
+    // One call: the counts and the five newest upcoming pending requests.
     async fetchSummary(search = '') {
-      const [pending, approved, disapproved] = await Promise.all(
-        ['pending', 'approved', 'disapproved'].map((status) =>
-          api.get('/vehicle-requests', { params: { status, per_page: 20 } }),
-        ),
+      const summary = unwrap(
+        await api.get('/dashboard/summary', { params: { search: search.trim() || undefined } }),
       )
-
-      const total = (response) => response.data?.meta?.total ?? response.data?.data?.length ?? 0
-      const today = todayIso()
-      const allPending = await fetchAllByStatus('pending', search)
-      const submittedAt = (request) => Date.parse(request.created_at ?? '') || 0
-
-      // The dashboard preview shows only upcoming pending requests, newest submission first.
-      const upcoming = allPending
-        .filter((item) => (item.trip_end_date || item.trip_date) >= today)
-        .sort((a, b) => submittedAt(b) - submittedAt(a) || Number(b.id) - Number(a.id))
 
       return {
         counts: {
-          pending: total(pending),
-          approved: total(approved),
-          disapproved: total(disapproved),
+          pending: summary?.counts?.pending ?? 0,
+          approved: summary?.counts?.approved ?? 0,
+          disapproved: summary?.counts?.disapproved ?? 0,
         },
-        upcoming: upcoming.slice(0, 5),
+        upcoming: summary?.upcoming ?? [],
       }
     },
   },

@@ -33,22 +33,15 @@ export function useAllocations() {
     loadError.value = ''
 
     try {
-      // The allocation list goes first. The backend also marks finished trips as completed
-      // on this call, so the other lists below already show the updated status.
-      const allocationRows = unwrap(await api.get('/allocations', { params: { per_page: 100 } }))
-
-      const calls = [api.get('/reschedule-requests')]
+      // Everything loads at the same time. The allocation list and the vehicle/driver
+      // options each mark finished trips as completed first, so both show the current status.
+      const calls = [api.get('/allocations', { params: { per_page: 100 } }), api.get('/reschedule-requests')]
 
       if (canManage.value) {
-        calls.push(
-          api.get('/allocation-options', {
-            params: { skip_completion: 1 },
-          }),
-          api.get('/admins'),
-        )
+        calls.push(api.get('/allocation-options'), api.get('/admins'))
       }
 
-      const [changeRows, options, adminRows] = (await Promise.all(calls)).map(unwrap)
+      const [allocationRows, changeRows, options, adminRows] = (await Promise.all(calls)).map(unwrap)
 
       allocations.value = allocationRows
       dateChanges.value = changeRows

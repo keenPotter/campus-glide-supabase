@@ -110,6 +110,7 @@ const routes = [
     },
   ],
   ['GET', /^\/notifications\/summary$/, () => rpc('api_notifications_summary')],
+  ['GET', /^\/dashboard\/summary$/, ({ params }) => rpc('api_dashboard_summary', { p_params: params })],
 
   // ----- vehicle requests -----
   ['GET', /^\/vehicle-requests$/, ({ params }) => rpc('api_vehicle_requests_list', { p_params: params })],
