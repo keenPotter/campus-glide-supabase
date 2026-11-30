@@ -127,7 +127,6 @@ const routes = [
   ['POST', /^\/allocations$/, ({ body }) => rpc('api_allocation_store', { p_body: body })],
   ['GET', /^\/allocations\/(\d+)$/, ({ id }) => rpc('api_allocation_show', { p_id: num(id) })],
   ['PUT', /^\/allocations\/(\d+)$/, ({ id, body }) => rpc('api_allocation_update', { p_id: num(id), p_body: body })],
-  ['POST', /^\/allocations\/(\d+)\/cancel$/, ({ id, body }) => rpc('api_allocation_cancel', { p_id: num(id), p_body: body })],
   [
     'GET',
     /^\/allocations\/(\d+)\/print$/,

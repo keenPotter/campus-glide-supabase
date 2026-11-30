@@ -163,7 +163,7 @@ async function requestDelete() {
       page.value -= 1
       await loadUsers()
     }
-  } catch (error) { toast.error(errorMessage(error, 'Unable to schedule account deletion.')) }
+  } catch (error) { toast.error(errorMessage(error, 'Unable to schedule account deactivation.')) }
   finally { saving.value = false }
 }
 async function cancelDeletion(user) {
@@ -228,7 +228,7 @@ onMounted(loadUsers)
               </div>
               <p class="mt-1 break-all text-small text-ink-muted">{{ user.email }}</p>
               <p v-if="user.position || user.phone_number" class="mt-1 text-small text-ink-muted">{{ [user.position, user.phone_number].filter(Boolean).join(' · ') }}</p>
-              <p v-if="user.deletion_requested_at" class="mt-2 text-small text-red-700">Requested {{ formatDateTime(user.deletion_requested_at) }}. Deletion processing after {{ formatDateTime(user.deletion_due_at) }}. Historical requests, allocations, and trips will be retained.</p>
+              <p v-if="user.deletion_requested_at" class="mt-2 text-small text-red-700">Requested {{ formatDateTime(user.deletion_requested_at) }}. Deactivation processing after {{ formatDateTime(user.deletion_due_at) }}. Historical requests, allocations, and trips will be retained.</p>
             </div>
             <div class="flex shrink-0 flex-wrap items-center gap-2">
               <BaseButton v-if="user.deletion_requested_at" variant="outline" size="sm" :loading="saving" @click="cancelDeletion(user)">Cancel deactivation</BaseButton>

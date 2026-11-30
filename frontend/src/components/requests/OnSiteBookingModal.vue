@@ -42,7 +42,10 @@ const scheduleReady = computed(() =>
     && form.trip_end_date >= form.trip_date
     && form.departure_time
     && form.estimated_return_time
-    && form.estimated_return_time > form.departure_time,
+    && (
+      form.trip_end_date > form.trip_date
+      || form.estimated_return_time > form.departure_time
+    ),
   ),
 )
 const assignmentError = computed(() => errors.value.assignment || errors.value.vehicle_id || errors.value.driver_id)
@@ -164,7 +167,13 @@ async function save() {
   if (form.trip_date && form.trip_end_date && form.trip_end_date < form.trip_date) {
     problems.trip_end_date = 'Return date must be on or after the departure date.'
   }
-  if (form.departure_time && form.estimated_return_time && form.estimated_return_time <= form.departure_time) {
+  if (
+    form.trip_date
+    && form.trip_end_date === form.trip_date
+    && form.departure_time
+    && form.estimated_return_time
+    && form.estimated_return_time <= form.departure_time
+  ) {
     problems.estimated_return_time = 'Return time must be after departure time.'
   }
   if (form.number_of_passengers && Number(form.number_of_passengers) < 1) {
@@ -298,6 +307,7 @@ function closeConflict() {
             v-model="form.estimated_return_time"
             type="time"
             label="Expected Return Time"
+            :min="form.trip_end_date === form.trip_date ? form.departure_time : undefined"
             :error="errors.estimated_return_time"
             required
           />

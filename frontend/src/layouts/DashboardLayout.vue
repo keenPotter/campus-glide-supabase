@@ -39,28 +39,7 @@ const navigation = computed(() => {
       },
     )
   }
-  if (auth.isStaff) {
-    items.push(
-      {
-        name: 'Vehicle Requests',
-        to: { name: 'requests.index' },
-        icon: 'list',
-        also: ['requests.show'],
-        badge: notifications.pendingRequests,
-      },
-      { name: 'Allocations', to: { name: 'allocations' }, icon: 'car' },
-      { name: 'Date Change Requests', to: { name: 'tripModificationRequests' }, icon: 'calendar' },
-      { name: 'Trip Schedule', to: { name: 'tripSchedule' }, icon: 'calendar' },
-      {
-        name: 'Maintenance',
-        to: { name: 'maintenance' },
-        icon: 'wrench',
-        badge: notifications.openMaintenance,
-      },
-    )
-  }
-
-  if (auth.isAdministrator) {
+  if (auth.isAdministratorOrStaff) {
     items.push(
       {
         name: 'Vehicle Requests',
@@ -88,9 +67,14 @@ const navigation = computed(() => {
         icon: 'wrench',
         badge: notifications.openMaintenance,
       },
-      { name: 'Users', to: { name: 'users.index' }, icon: 'users' },
-      { name: 'Audit Log', to: { name: 'auditLogs' }, icon: 'shield' },
     )
+
+    if (auth.isAdministrator) {
+      items.push(
+        { name: 'Users', to: { name: 'users.index' }, icon: 'users' },
+        { name: 'Audit Log', to: { name: 'auditLogs' }, icon: 'shield' },
+      )
+    }
   }
 
   return items

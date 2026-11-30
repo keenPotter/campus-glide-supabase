@@ -199,7 +199,7 @@ async function save() {
             v-model="form.estimated_return_time"
             label="New estimated return"
             type="time"
-            :min="form.departure_time"
+            :min="form.trip_end_date === form.trip_date ? form.departure_time : undefined"
             :error="errors.estimated_return_time"
             required
           />

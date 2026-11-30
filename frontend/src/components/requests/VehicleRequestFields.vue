@@ -85,6 +85,7 @@ const tripTypes = [
       v-model="form.estimated_return_time"
       label="Estimated return time"
       type="time"
+      :min="form.trip_end_date === form.trip_date ? form.departure_time : undefined"
       :error="errors.estimated_return_time"
       required
     />

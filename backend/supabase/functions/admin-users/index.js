@@ -28,10 +28,22 @@ async function emailTaken(admin, email, exceptId = null) {
   return Boolean(data?.length)
 }
 
+// Same limits as the Laravel RegisterRequest
+const MAX_LENGTHS = { first_name: 100, last_name: 100, email: 255, position: 255, phone_number: 20 }
+
+function maxLengths(data, errors) {
+  for (const [field, max] of Object.entries(MAX_LENGTHS)) {
+    if (!errors[field] && String(data[field] ?? '').length > max) {
+      errors[field] = [`The ${field.replaceAll('_', ' ')} field must not be greater than ${max} characters.`]
+    }
+  }
+}
+
 async function validateNewUser(admin, data, needsRole) {
   const errors = {}
   required(data, ['first_name', 'last_name', 'email', 'password'], errors)
   if (needsRole) required(data, ['role'], errors)
+  maxLengths(data, errors)
 
   if (data.email && !errors.email) {
     if (!EMAIL.test(data.email)) errors.email = ['The email field must be a valid email address.']

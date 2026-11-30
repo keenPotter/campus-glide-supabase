@@ -665,7 +665,7 @@ function onDisapproved() {
         >
           Date Change Pending
         </BaseButton>
-        <template v-if="auth.isAdministrator && detailRequest?.status === 'pending'">
+        <template v-if="auth.isAdministratorOrStaff && detailRequest?.status === 'pending'">
           <BaseButton @click="openApprove(detailRequest)">Approve</BaseButton>
           <BaseButton variant="outline" @click="openDisapprove(detailRequest)">
             Disapprove
