@@ -28,6 +28,7 @@ import TripTypeBadge from '@/components/ui/TripTypeBadge.vue'
 import AllocationModal from '@/components/allocations/AllocationModal.vue'
 import PrintableTripRequest from '@/components/allocations/PrintableTripRequest.vue'
 import QuickAddModal from '@/components/allocations/QuickAddModal.vue'
+import RemoveFleetModal from '@/components/allocations/RemoveFleetModal.vue'
 
 // The allocation page for administrators.
 // New allocations are made when a vehicle request is approved (Vehicle Requests page).
@@ -50,6 +51,10 @@ const {
   load,
   addVehicle,
   addDriver,
+  updateVehicle,
+  updateDriver,
+  removeVehicles,
+  removeDrivers,
 } = useAllocations()
 
 const PAGE_SIZE = 10
@@ -67,8 +72,16 @@ const viewTarget = ref(null)
 const printTarget = ref(null)
 const printNotice = ref('')
 
-// 'vehicle' or 'driver' while the "Add" window is open.
+// 'vehicle' or 'driver' while the "Add" (or "Edit") window is open.
 const quickAdd = ref('')
+// The vehicle or driver being edited (null when adding).
+const quickEditItem = ref(null)
+// 'vehicle' or 'driver' while the "Remove" window is open.
+const removeKind = ref('')
+
+const removeItems = computed(() =>
+  removeKind.value === 'driver' ? driverList.value : removeKind.value === 'vehicle' ? vehicleList.value : [],
+)
 
 const tones = {
   primary: 'bg-primary-50 text-primary-700',
@@ -257,7 +270,36 @@ function onQuickAdded({ kind, item }) {
     addVehicle(item)
     toast.success('Vehicle added.')
   }
+  closeQuickAdd()
+}
+
+function openQuickEdit(kind, item) {
+  quickEditItem.value = item
+  quickAdd.value = kind
+}
+
+function closeQuickAdd() {
   quickAdd.value = ''
+  quickEditItem.value = null
+}
+
+function onQuickUpdated({ kind, item }) {
+  if (kind === 'driver') {
+    updateDriver(item)
+    toast.success('Driver updated.')
+  } else {
+    updateVehicle(item)
+    toast.success('Vehicle updated.')
+  }
+  closeQuickAdd()
+}
+
+function onRemoved({ kind, ids }) {
+  const noun = kind === 'driver' ? 'driver' : 'vehicle'
+  if (kind === 'driver') removeDrivers(ids)
+  else removeVehicles(ids)
+  removeKind.value = ''
+  toast.success(`${ids.length} ${noun}${ids.length === 1 ? '' : 's'} removed.`)
 }
 
 </script>
@@ -312,9 +354,17 @@ function onQuickAdded({ kind, item }) {
     <div class="grid grid-cols-1 gap-page lg:grid-cols-2">
       <BaseCard title="Vehicles" subtitle="Availability today" :padded="false">
         <template #actions>
-          <BaseButton v-if="auth.isAdministratorOrStaff" size="sm" @click="quickAdd = 'vehicle'">
-            + Add vehicle
-          </BaseButton>
+          <div v-if="auth.isAdministratorOrStaff" class="flex shrink-0 gap-2">
+            <BaseButton
+              size="sm"
+              variant="outline"
+              :disabled="!vehicleList.length"
+              @click="removeKind = 'vehicle'"
+            >
+              Remove
+            </BaseButton>
+            <BaseButton size="sm" @click="quickAdd = 'vehicle'">+ Add vehicle</BaseButton>
+          </div>
         </template>
 
         <EmptyState v-if="!loading && !vehicleList.length" title="No vehicles found" />
@@ -326,6 +376,18 @@ function onQuickAdded({ kind, item }) {
               </p>
               <p class="text-small text-ink-muted">Capacity: {{ item.capacity ?? '—' }}</p>
             </div>
+            <button
+              v-if="auth.isAdministratorOrStaff"
+              type="button"
+              class="shrink-0 rounded-card p-1.5 text-ink-muted hover:bg-neutral-100 hover:text-ink"
+              :title="`Edit ${item.plate_number}`"
+              @click="openQuickEdit('vehicle', item)"
+            >
+              <span class="sr-only">Edit {{ item.vehicle_model }} · {{ item.plate_number }}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
             <span
               class="h-2.5 w-2.5 shrink-0 rounded-full"
               :class="dotClass[item.state]"
@@ -338,9 +400,17 @@ function onQuickAdded({ kind, item }) {
 
       <BaseCard title="Drivers" subtitle="Availability today" :padded="false">
         <template #actions>
-          <BaseButton v-if="auth.isAdministratorOrStaff" size="sm" @click="quickAdd = 'driver'">
-            + Add driver
-          </BaseButton>
+          <div v-if="auth.isAdministratorOrStaff" class="flex shrink-0 gap-2">
+            <BaseButton
+              size="sm"
+              variant="outline"
+              :disabled="!driverList.length"
+              @click="removeKind = 'driver'"
+            >
+              Remove
+            </BaseButton>
+            <BaseButton size="sm" @click="quickAdd = 'driver'">+ Add driver</BaseButton>
+          </div>
         </template>
 
         <EmptyState v-if="!loading && !driverList.length" title="No drivers found" />
@@ -353,6 +423,18 @@ function onQuickAdded({ kind, item }) {
                 }}{{ item.license_expiry_date ? ` · Lic. exp. ${formatDate(item.license_expiry_date)}` : '' }}
               </p>
             </div>
+            <button
+              v-if="auth.isAdministratorOrStaff"
+              type="button"
+              class="shrink-0 rounded-card p-1.5 text-ink-muted hover:bg-neutral-100 hover:text-ink"
+              :title="`Edit ${item.name}`"
+              @click="openQuickEdit('driver', item)"
+            >
+              <span class="sr-only">Edit {{ item.name }}</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+            </button>
             <span
               class="h-2.5 w-2.5 shrink-0 rounded-full"
               :class="dotClass[item.state]"
@@ -629,8 +711,18 @@ function onQuickAdded({ kind, item }) {
     <QuickAddModal
       v-if="auth.isAdministratorOrStaff"
       :kind="quickAdd"
-      @close="quickAdd = ''"
+      :item="quickEditItem"
+      @close="closeQuickAdd"
       @created="onQuickAdded"
+      @updated="onQuickUpdated"
+    />
+
+    <RemoveFleetModal
+      v-if="auth.isAdministratorOrStaff"
+      :kind="removeKind"
+      :items="removeItems"
+      @close="removeKind = ''"
+      @removed="onRemoved"
     />
 
     <PrintableTripRequest

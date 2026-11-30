@@ -5,13 +5,14 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 
-// Adds a new driver or vehicle from the allocation window.
-// Open when `kind` is 'driver' or 'vehicle'. Sends `created` with the new dropdown item.
+// Adds a new driver or vehicle from the allocation window, or edits one when `item` is given.
+// Open when `kind` is 'driver' or 'vehicle'. Sends `created` (or `updated`) with the dropdown item.
 const props = defineProps({
   kind: { type: String, default: '' },
+  item: { type: Object, default: null },
 })
 
-const emit = defineEmits(['close', 'created'])
+const emit = defineEmits(['close', 'created', 'updated'])
 
 function emptyForm() {
   return {
@@ -30,11 +31,20 @@ const errors = ref({})
 const formError = ref('')
 const saving = ref(false)
 
-// Start with an empty form each time the window opens.
+// Start with an empty form (or the item being edited) each time the window opens.
 watch(
-  () => props.kind,
+  () => [props.kind, props.item],
   () => {
-    Object.assign(form, emptyForm())
+    const item = props.item ?? {}
+    Object.assign(form, emptyForm(), {
+      name: item.name ?? '',
+      contact_number: item.contact_number ?? '',
+      license_number: item.license_number ?? '',
+      license_expiry_date: item.license_expiry_date ?? '',
+      plate_number: item.plate_number ?? '',
+      vehicle_model: item.vehicle_model ?? '',
+      capacity: item.capacity ?? '',
+    })
     errors.value = {}
     formError.value = ''
   },
@@ -75,8 +85,14 @@ async function save() {
 
   saving.value = true
   try {
-    const response = await api.post(isDriver ? '/allocation-drivers' : '/allocation-vehicles', body)
-    emit('created', { kind: props.kind, item: unwrap(response) })
+    const path = isDriver ? '/allocation-drivers' : '/allocation-vehicles'
+    if (props.item) {
+      const response = await api.put(`${path}/${props.item.id}`, body)
+      emit('updated', { kind: props.kind, item: unwrap(response) })
+    } else {
+      const response = await api.post(path, body)
+      emit('created', { kind: props.kind, item: unwrap(response) })
+    }
   } catch (error) {
     errors.value = validationErrors(error)
     if (!Object.keys(errors.value).length) {
@@ -91,7 +107,11 @@ async function save() {
 <template>
   <BaseModal
     :open="Boolean(kind)"
-    :title="kind === 'driver' ? 'Add new driver' : 'Add new vehicle'"
+    :title="
+      item
+        ? kind === 'driver' ? 'Edit driver' : 'Edit vehicle'
+        : kind === 'driver' ? 'Add new driver' : 'Add new vehicle'
+    "
     @close="emit('close')"
   >
     <div v-if="kind === 'driver'" class="flex flex-col gap-4">
@@ -151,7 +171,7 @@ async function save() {
 
     <template #footer>
       <BaseButton variant="outline" @click="emit('close')">Cancel</BaseButton>
-      <BaseButton :loading="saving" @click="save">Add</BaseButton>
+      <BaseButton :loading="saving" @click="save">{{ item ? 'Save changes' : 'Add' }}</BaseButton>
     </template>
   </BaseModal>
 </template>

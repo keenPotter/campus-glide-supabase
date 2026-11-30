@@ -69,6 +69,30 @@ export function useAllocations() {
     drivers.value = [...drivers.value, driver]
   }
 
+  // Edits and removals from the allocation page also show up right away.
+  // The saved item has no date-based availability, so the current one is kept.
+  function replaceItem(list, item) {
+    // eslint-disable-next-line no-unused-vars
+    const { available, unavailable_reason, ...changes } = item
+    return list.map((current) => (current.id === item.id ? { ...current, ...changes } : current))
+  }
+
+  function updateVehicle(vehicle) {
+    vehicles.value = replaceItem(vehicles.value, vehicle)
+  }
+
+  function updateDriver(driver) {
+    drivers.value = replaceItem(drivers.value, driver)
+  }
+
+  function removeVehicles(ids) {
+    vehicles.value = vehicles.value.filter((vehicle) => !ids.includes(vehicle.id))
+  }
+
+  function removeDrivers(ids) {
+    drivers.value = drivers.value.filter((driver) => !ids.includes(driver.id))
+  }
+
   /* ================= DERIVED DATA ================= */
 
   const activeAllocations = computed(() =>
@@ -168,5 +192,9 @@ export function useAllocations() {
     load,
     addVehicle,
     addDriver,
+    updateVehicle,
+    updateDriver,
+    removeVehicles,
+    removeDrivers,
   }
 }

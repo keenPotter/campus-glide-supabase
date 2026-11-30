@@ -134,6 +134,10 @@ const routes = [
   ],
   ['POST', /^\/allocation-drivers$/, ({ body }) => rpc('api_create_driver', { p_body: body })],
   ['POST', /^\/allocation-vehicles$/, ({ body }) => rpc('api_create_vehicle', { p_body: body })],
+  ['PUT', /^\/allocation-drivers\/(\d+)$/, ({ id, body }) => rpc('api_update_driver', { p_id: num(id), p_body: body })],
+  ['PUT', /^\/allocation-vehicles\/(\d+)$/, ({ id, body }) => rpc('api_update_vehicle', { p_id: num(id), p_body: body })],
+  ['POST', /^\/allocation-drivers\/remove$/, ({ body }) => rpc('api_remove_drivers', { p_body: body })],
+  ['POST', /^\/allocation-vehicles\/remove$/, ({ body }) => rpc('api_remove_vehicles', { p_body: body })],
 
   // ----- date changes / trip modification requests (both names point to the same functions) -----
   ['GET', /^\/(?:reschedule|trip-modification)-requests$/, ({ params }) => rpc('api_reschedule_list', { p_params: params })],
